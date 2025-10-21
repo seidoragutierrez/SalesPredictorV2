@@ -1,0 +1,21 @@
+# Configuración de la base de datos SAP Business One
+# IMPORTANTE: Configura aquí las credenciales de tu servidor SQL
+database:
+  server: "GUTI"
+  database: "Amistad"
+  username: "sa"
+  password: "1234"
+  driver: "ODBC Driver 17 for SQL Server"
+  timeout: 30
+
+# Configuración del modelo de predicción
+prediction:
+  days_to_predict: 30
+  confidence_interval: 0.8
+  minimum_data_points: 20 # Reducido para productos con pocos datos históricos
+  use_log_transform: false # TEMPORALMENTE DESACTIVADO - causaba predicciones explosivas con pocos datos
+
+# Configuración de fechas
+dates:
+  start_date: "2023-01-01" # Fecha de inicio para obtener datos históricos
+  date_format: "%Y-%m-%d"
