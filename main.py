@@ -5,6 +5,7 @@ Programa principal para obtener datos de ventas desde SAP Business One.
 from src.core.database_manager import DatabaseManager
 from src.repositories.sales_repository import SalesRepository
 from src.predictors.prophet_predictor import ProphetPredictor
+from src.utils.plotter import TimeSeriesPlotter
 from src.core.log_manager import get_logger
 
 logger = get_logger(__name__)
@@ -81,6 +82,26 @@ def main():
         print(f"  - Mínimo esperado: {forecast['yhat_lower'].min():.2f}")
         print(f"  - Máximo esperado: {forecast['yhat_upper'].max():.2f}")
         print(f"  - Total predicho (12 meses): {forecast['yhat'].sum():.2f}")
+        
+        # ========== VISUALIZACIÓN ==========
+        logger.info("\nGenerando visualización...")
+        plotter = TimeSeriesPlotter(figsize=(16, 7))
+        
+        # Renombrar columnas para el plotter
+        ventas_globales_plot = ventas_globales.rename(columns={
+            'YearMonth': 'ds',
+            'MonthlyQuantity': 'y'
+        })
+        
+        plotter.plot_forecast(
+            historical_df=ventas_globales_plot,
+            forecast_df=forecast,
+            date_col='ds',
+            value_col='y',
+            title='Predicción de Ventas Globales - Próximos 12 Meses',
+            ylabel='Cantidad Vendida',
+            save_path='src/logs/forecast_ventas_globales.png'
+        )
         
         return sales_df
         
