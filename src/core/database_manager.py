@@ -9,7 +9,7 @@ from .log_manager import get_logger
 import pyodbc
 from typing import Any, List, Optional, cast
 
-from .config import config
+from ..config import get_connection_string, get_db_timeout
 
 logger = get_logger(__name__)
 
@@ -38,9 +38,9 @@ class DatabaseManager:
             logger.info("Ya existe una conexión activa a la base de datos.")
             return
         try:
-            conn_str = config.get_connection_string()
+            conn_str = get_connection_string()
             # El timeout ya está en el connection string, pero también configuramos a nivel de conexión
-            timeout = config.db_timeout
+            timeout = get_db_timeout()
             self.connection = pyodbc.connect(conn_str, timeout=timeout)
             # Configurar timeout de query (en segundos) - aplica a todas las queries
             self.connection.timeout = timeout

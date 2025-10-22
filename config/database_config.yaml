@@ -1,0 +1,7 @@
+# Configuración de la base de datos SAP Business One
+database:
+  server: "GUTI"
+  name: "Amistad"
+  username: "sa"
+  password: "1234"
+  driver: "ODBC Driver 17 for SQL Server"
