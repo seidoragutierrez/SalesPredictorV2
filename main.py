@@ -4,6 +4,7 @@ Programa principal para obtener datos de ventas desde SAP Business One.
 
 from src.core.database_manager import DatabaseManager
 from src.repositories.sales_repository import SalesRepository
+from src.predictors.prophet_predictor import ProphetPredictor
 from src.core.log_manager import get_logger
 
 logger = get_logger(__name__)
@@ -47,6 +48,39 @@ def main():
         
         print("\nEstadísticas básicas:")
         print(sales_df.describe())
+        
+        # ========== PREDICCIÓN GLOBAL CON PROPHET ==========
+        logger.info(f"\n{'='*60}")
+        logger.info("Generando predicción de VENTAS GLOBALES")
+        logger.info(f"{'='*60}")
+        
+        # Agregar ventas por mes (sumando todos los artículos)
+        ventas_globales = sales_df.groupby('YearMonth')['MonthlyQuantity'].sum().reset_index()
+        logger.info(f"Registros históricos (meses): {len(ventas_globales)}")
+        logger.info(f"Total ventas acumuladas: {ventas_globales['MonthlyQuantity'].sum():.2f}")
+        
+        # Crear y entrenar predictor
+        predictor = ProphetPredictor()
+        predictor.fit(ventas_globales, date_col='YearMonth', value_col='MonthlyQuantity')
+        logger.info("Modelo entrenado exitosamente")
+        
+        # Predecir próximos 12 meses
+        periods = 12
+        forecast = predictor.get_forecast_future_only(periods=periods, freq='MS')
+        
+        logger.info(f"\nPredicción para los próximos {periods} meses:")
+        print("\n" + "="*80)
+        print("FORECAST - VENTAS GLOBALES (Todos los artículos)")
+        print("="*80)
+        print(forecast.to_string(index=False))
+        print("="*80)
+        
+        # Resumen de la predicción
+        print(f"\nResumen de predicción:")
+        print(f"  - Promedio mensual predicho: {forecast['yhat'].mean():.2f}")
+        print(f"  - Mínimo esperado: {forecast['yhat_lower'].min():.2f}")
+        print(f"  - Máximo esperado: {forecast['yhat_upper'].max():.2f}")
+        print(f"  - Total predicho (12 meses): {forecast['yhat'].sum():.2f}")
         
         return sales_df
         
