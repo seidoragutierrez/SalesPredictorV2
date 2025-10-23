@@ -3,6 +3,7 @@ Programa principal para obtener datos de ventas semanales desde SAP Business One
 """
 
 import pandas as pd
+from datetime import date, timedelta
 from src.core.database_manager import DatabaseManager
 from src.repositories.sales_repository import SalesRepository
 from src.predictors.prophet_predictor import ProphetPredictor
@@ -70,7 +71,20 @@ def main():
         
         # Obtener datos de ventas semanales
         logger.info("Obteniendo datos de ventas semanales...")
-        sales_df = sales_repo.get_weekly_sales()
+        # Calcular fecha de inicio: inicio de la semana (lunes) que ocurrió hace 3 años
+        today = date.today()
+        try:
+            three_years_ago = today.replace(year=today.year - 3)
+        except ValueError:
+            # Manejo simple para años bisiestos (ej. 29 feb) usando resta aproximada de 3 años
+            three_years_ago = today - timedelta(days=365 * 3)
+
+        # Obtener el lunes de esa semana
+        start_of_week = three_years_ago - timedelta(days=three_years_ago.weekday())
+        start_date_str = start_of_week.isoformat()  # YYYY-MM-DD
+        logger.info(f"Usando start_date calculado (inicio de semana hace 3 años): {start_date_str}")
+
+        sales_df = sales_repo.get_weekly_sales(start_date=start_date_str)
         
         # Mostrar información del datasource
         logger.info(f"Datasource obtenido con éxito: {len(sales_df)} registros")
