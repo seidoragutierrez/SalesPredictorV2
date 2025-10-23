@@ -2,6 +2,7 @@
 Programa principal para obtener datos de ventas desde SAP Business One.
 """
 
+import pandas as pd
 from src.core.database_manager import DatabaseManager
 from src.repositories.sales_repository import SalesRepository
 from src.predictors.prophet_predictor import ProphetPredictor
@@ -9,6 +10,40 @@ from src.utils.plotter import TimeSeriesPlotter
 from src.core.log_manager import get_logger
 
 logger = get_logger(__name__)
+
+
+def remove_outliers_iqr(df: pd.DataFrame, column: str, multiplier: float = 1.5) -> pd.DataFrame:
+    """
+    Elimina outliers usando el método IQR (Interquartile Range).
+    
+    Args:
+        df: DataFrame con los datos
+        column: Nombre de la columna para detectar outliers
+        multiplier: Multiplicador del IQR (1.5 es estándar, 3.0 es más conservador)
+        
+    Returns:
+        DataFrame sin outliers
+    """
+    Q1 = df[column].quantile(0.25)
+    Q3 = df[column].quantile(0.75)
+    IQR = Q3 - Q1
+    
+    lower_bound = Q1 - multiplier * IQR
+    upper_bound = Q3 + multiplier * IQR
+    
+    # Contar outliers
+    outliers = df[(df[column] < lower_bound) | (df[column] > upper_bound)]
+    logger.info(f"Outliers detectados: {len(outliers)} registros")
+    logger.info(f"Límite inferior: {lower_bound:.2f}, Límite superior: {upper_bound:.2f}")
+    
+    if len(outliers) > 0:
+        logger.info(f"Valores extremos encontrados: min={outliers[column].min():.2f}, max={outliers[column].max():.2f}")
+    
+    # Filtrar outliers
+    df_clean = df[(df[column] >= lower_bound) & (df[column] <= upper_bound)].copy()
+    logger.info(f"Registros después de eliminar outliers: {len(df_clean)} (eliminados: {len(df) - len(df_clean)})")
+    
+    return df_clean
 
 
 def main():
@@ -41,7 +76,6 @@ def main():
         logger.info(f"Datasource obtenido con éxito: {len(sales_df)} registros")
         logger.info(f"Columnas: {list(sales_df.columns)}")
         logger.info(f"Rango de fechas: {sales_df['YearMonth'].min()} a {sales_df['YearMonth'].max()}")
-        logger.info(f"Número de artículos únicos: {sales_df['ItemCode'].nunique()}")
         
         # Mostrar primeras filas
         print("\nPrimeras filas del datasource:")
@@ -58,12 +92,30 @@ def main():
         # Agregar ventas por mes (sumando todos los artículos)
         ventas_globales = sales_df.groupby('YearMonth')['MonthlyQuantity'].sum().reset_index()
         logger.info(f"Registros históricos (meses): {len(ventas_globales)}")
-        logger.info(f"Total ventas acumuladas: {ventas_globales['MonthlyQuantity'].sum():.2f}")
+        logger.info(f"Total ventas acumuladas (antes de limpiar): {ventas_globales['MonthlyQuantity'].sum():.2f}")
         
-        # Crear y entrenar predictor
+        # ========== ELIMINAR OUTLIERS ==========
+        logger.info("\nEliminando outliers usando método IQR...")
+        ventas_globales_clean = remove_outliers_iqr(ventas_globales, 'MonthlyQuantity', multiplier=1.5)
+        logger.info(f"Total ventas acumuladas (después de limpiar): {ventas_globales_clean['MonthlyQuantity'].sum():.2f}")
+        
+        # Mostrar estadísticas comparativas
+        print("\n" + "="*80)
+        print("COMPARACIÓN ANTES Y DESPUÉS DE ELIMINAR OUTLIERS")
+        print("="*80)
+        print(f"Registros originales: {len(ventas_globales)}")
+        print(f"Registros después de limpieza: {len(ventas_globales_clean)}")
+        print(f"Outliers eliminados: {len(ventas_globales) - len(ventas_globales_clean)}")
+        print(f"\nPromedio mensual antes: {ventas_globales['MonthlyQuantity'].mean():.2f}")
+        print(f"Promedio mensual después: {ventas_globales_clean['MonthlyQuantity'].mean():.2f}")
+        print(f"Desviación estándar antes: {ventas_globales['MonthlyQuantity'].std():.2f}")
+        print(f"Desviación estándar después: {ventas_globales_clean['MonthlyQuantity'].std():.2f}")
+        print("="*80 + "\n")
+        
+        # Crear y entrenar predictor con datos limpios
         predictor = ProphetPredictor()
-        predictor.fit(ventas_globales, date_col='YearMonth', value_col='MonthlyQuantity')
-        logger.info("Modelo entrenado exitosamente")
+        predictor.fit(ventas_globales_clean, date_col='YearMonth', value_col='MonthlyQuantity')
+        logger.info("Modelo entrenado exitosamente con datos limpios")
         
         # Predecir próximos 12 meses
         periods = 12
@@ -87,8 +139,8 @@ def main():
         logger.info("\nGenerando visualización...")
         plotter = TimeSeriesPlotter(figsize=(16, 7))
         
-        # Renombrar columnas para el plotter
-        ventas_globales_plot = ventas_globales.rename(columns={
+        # Renombrar columnas para el plotter (usar datos limpios)
+        ventas_globales_plot = ventas_globales_clean.rename(columns={
             'YearMonth': 'ds',
             'MonthlyQuantity': 'y'
         })
@@ -98,7 +150,7 @@ def main():
             forecast_df=forecast,
             date_col='ds',
             value_col='y',
-            title='Predicción de Ventas Globales - Próximos 12 Meses',
+            title='Predicción de Ventas Globales - Próximos 12 Meses (Sin Outliers)',
             ylabel='Cantidad Vendida',
             save_path='src/logs/forecast_ventas_globales.png'
         )

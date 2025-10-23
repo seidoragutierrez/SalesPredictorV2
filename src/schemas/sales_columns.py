@@ -36,6 +36,12 @@ class SalesColumns(str, Enum):
     YEAR_MONTH = 'YearMonth'
     MONTHLY_QUANTITY = 'MonthlyQuantity'
     
+    # Campos para ventas semanales
+    WEEK_START_DATE = 'WeekStartDate'
+    YEAR_WEEK = 'YearWeek'
+    WEEK_NUMBER = 'WeekNumber'
+    WEEKLY_QUANTITY = 'WeeklyQuantity'
+    
     # Nombres de tablas
     TABLE_OINV = 'OINV'
     TABLE_INV1 = 'INV1'
